@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QuillGraph Pro — Interactive Dialogue &amp; Quest Graph Playground</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #151b23;
+    --panel-2: #1c2430;
+    --border: #2a3444;
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --accent: #38bdf8;
+    --green: #34d399;
+    --amber: #f59e0b;
+    --purple: #a78bfa;
+    --pink: #f472b6;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    height: 52px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--accent);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+  }
+  .toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 12px;
+  }
+  .spacer { flex: 1; }
+  button, .cta-btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  button:hover, .cta-btn:hover { border-color: var(--accent); background: #232d3b; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary, .cta-btn.primary {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #fff;
+  }
+  button.primary:hover, .cta-btn.primary:hover { background: #0369a1; }
+  .status-pill {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(52, 211, 153, 0.12);
+    color: var(--green);
+    border: 1px solid rgba(52, 211, 153, 0.3);
+    font-weight: 600;
+  }
+  .status-pill.err {
+    background: rgba(248, 113, 113, 0.14);
+    color: var(--red);
+    border-color: rgba(248, 113, 113, 0.35);
+  }
+  .workspace {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  #canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background-color: #0b0f15;
+    background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+    background-size: 24px 24px;
+    cursor: grab;
+  }
+  #canvas-wrap.panning { cursor: grabbing; }
+  #graph-stage {
+    position: absolute;
+    inset: 0;
+    transform-origin: 0 0;
+  }
+  #edges-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 4000px;
+    height: 2500px;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .node-card {
+    position: absolute;
+    width: 224px;
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    user-select: none;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .node-card.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35), 0 10px 26px rgba(0,0,0,0.45);
+  }
+  .node-card.active-play {
+    border-color: var(--green);
+    box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.45);
+  }
+  .node-hdr {
+    padding: 6px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #fff;
+    letter-spacing: 0.02em;
+  }
+  .type-Dialogue .node-hdr { background: #1d4ed8; }
+  .type-Choice .node-hdr { background: #6d28d9; }
+  .type-Condition .node-hdr { background: #b45309; }
+  .type-QuestAction .node-hdr { background: #047857; }
+  .type-Event .node-hdr { background: #be185d; }
+  .type-End .node-hdr { background: #374151; }
+  .node-body {
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #cbd5e1;
+  }
+  .node-speaker {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 3px;
+  }
+  .node-meta {
+    margin-top: 6px;
+    font-size: 10px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .sidebar {
+    width: 390px;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: #11161e;
+  }
+  .tab-btn {
+    flex: 1;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    padding: 11px 6px;
+    font-size: 12px;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    justify-content: center;
+  }
+  .tab-btn:hover { background: rgba(255,255,255,0.03); border-color: transparent; color: var(--text); }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    background: rgba(56, 189, 248, 0.06);
+  }
+  .tab-pane {
+    display: none;
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+  }
+  .tab-pane.active { display: block; }
+  .field { margin-bottom: 10px; }
+  .field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  input, select, textarea {
+    width: 100%;
+    background: #0d1117;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 9px;
+    font-size: 12.5px;
+    font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 64px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .card h3 {
+    margin: 0 0 8px 0;
+    font-size: 13px;
+    color: var(--text);
+  }
+  .play-speaker { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+  .play-text { font-size: 14px; line-height: 1.5; color: #f8fafc; margin-bottom: 12px; }
+  .choice-btn {
+    width: 100%;
+    text-align: left;
+    justify-content: space-between;
+    padding: 9px 11px;
+    margin-bottom: 7px;
+    background: #131c28;
+    border-color: #2c3e55;
+  }
+  .choice-btn:hover:not(:disabled) { border-color: var(--accent); background: #1a2636; }
+  .choice-lock { font-size: 11px; color: var(--amber); font-weight: 600; }
+  .kv-grid {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 10px;
+    font-size: 12px;
+  }
+  .kv-k { color: var(--muted); font-family: ui-monospace, monospace; }
+  .kv-v { color: var(--text); font-weight: 600; font-family: ui-monospace, monospace; }
+  .issue {
+    padding: 8px 10px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    border-left: 3px solid var(--amber);
+    background: rgba(245, 158, 11, 0.1);
+  }
+  .issue.Error { border-left-color: var(--red); background: rgba(248, 113, 113, 0.12); }
+  .log-box {
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+    color: #94a3b8;
+    max-height: 120px;
+    overflow-y: auto;
+    background: #0b0f15;
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .hint-bar {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    background: rgba(21, 27, 35, 0.9);
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span>QuillGraph Pro</span>
+    <span class="badge">Interactive Playground</span>
+  </div>
+  <div class="toolbar-actions">
+    <button id="btn-add-node">+ Add Node</button>
+    <button id="btn-reset-sample">Reset Tavern Sample</button>
+    <button id="btn-fit-view">Center View</button>
+  </div>
+  <div class="spacer"></div>
+  <span id="validation-pill" class="status-pill">0 Errors · 0 Warnings</span>
+  <a class="cta-btn primary" href="https://wuyoung.gumroad.com/" target="_blank" rel="noopener">Get Full Unity Package ($6.99)</a>
+</header>
+
+<div class="workspace">
+  <div id="canvas-wrap">
+    <div id="graph-stage">
+      <svg id="edges-svg"></svg>
+      <div id="nodes-layer"></div>
+    </div>
+    <div class="hint-bar">Drag canvas to pan · Drag nodes to arrange · Click a node to inspect · Green = True, Red = False, Blue = Choice</div>
+  </div>
+
+  <aside class="sidebar">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="playtest">Playtest</button>
+      <button class="tab-btn" data-tab="inspector">Inspector</button>
+      <button class="tab-btn" data-tab="validator">Validator</button>
+      <button class="tab-btn" data-tab="export">JSON / CSV</button>
+    </div>
+
+    <div id="tab-playtest" class="tab-pane active">
+      <div class="card">
+        <div class="row" style="margin-bottom:10px;">
+          <button id="btn-play-restart" class="primary">Restart (Reset State)</button>
+          <button id="btn-play-talk-again">Talk Again (Keep State)</button>
+        </div>
+        <div id="play-box"></div>
+      </div>
+
+      <div class="card">
+        <h3>Quest Tracker</h3>
+        <div id="quest-box"></div>
+        <div style="margin-top:8px;">
+          <button id="btn-add-shard" style="width:100%;">+ Collect 1 Moonstone Shard (Simulate Gameplay)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Live Variables &amp; Flags</h3>
+        <div id="vars-box" class="kv-grid"></div>
+      </div>
+
+      <div class="card">
+        <h3>Event &amp; History Log</h3>
+        <div id="play-log" class="log-box"></div>
+      </div>
+    </div>
+
+    <div id="tab-inspector" class="tab-pane">
+      <div id="inspector-content"></div>
+    </div>
+
+    <div id="tab-validator" class="tab-pane">
+      <div id="validator-content"></div>
+    </div>
+
+    <div id="tab-export" class="tab-pane">
+      <div class="card">
+        <h3>Unity-Compatible Graph JSON</h3>
+        <p style="font-size:12px;color:var(--muted);margin:0 0 8px 0;">
+          100% compatible with <code>QuillJsonCodec.DeserializeGraph()</code> and <code>QuillGraphAsset.LoadFromJson()</code> in Unity.
+        </p>
+        <div class="row" style="margin-bottom:8px;">
+          <button id="btn-copy-json" class="primary">Copy JSON</button>
+          <button id="btn-dl-json">Download .json</button>
+          <button id="btn-import-json">Import Edited</button>
+        </div>
+        <textarea id="json-io" rows="10"></textarea>
+      </div>
+
+      <div class="card">
+        <h3>Localization CSV (RFC 4180)</h3>
+        <div class="row" style="margin-bottom:8px;">
+          <button id="btn-copy-csv">Copy CSV</button>
+          <button id="btn-dl-csv">Download .csv</button>
+        </div>
+        <textarea id="csv-io" rows="6" readonly></textarea>
+      </div>
+
+      <div class="card">
+        <h3>Unity C# Quickstart</h3>
+        <textarea id="cs-snippet" rows="7" readonly>var graph = QuillJsonCodec.DeserializeGraph(jsonTextAsset.text);
+var runner = new QuillGraphRunner();
+runner.OnDialogueLine += line =&gt; Debug.Log($"{line.SpeakerName}: {line.Text}");
+runner.OnCustomEvent += (evt, payload) =&gt; Debug.Log($"Event {evt}: {payload}");
+runner.Start(graph);
+string saveJson = runner.State.ExportSnapshotJson();</textarea>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  function createTavernSample() {
+    return {
+      schemaVersion: 1,
+      graphId: "tavern_whispering_relic",
+      title: "Tavern Quest: The Whispering Relic",
+      entryNodeId: "n_intro",
+      initialFlags: { met_barkeep: false, has_lockpick: true },
+      initialNumbers: { gold: 65, reputation: 2 },
+      initialStrings: { player_name: "Rowan" },
+      quests: [
+        {
+          id: "relic_hunt",
+          title: "The Whispering Relic",
+          titleLocalizationKey: "quest.relic_hunt.title",
+          description: "Recover the lantern relic from the Sunken Cellar beneath the Old Harbor.",
+          descriptionLocalizationKey: "quest.relic_hunt.desc",
+          objectives: [
+            { id: "speak_barkeep", description: "Learn the cellar route from Mara", localizationKey: "quest.relic_hunt.obj.speak", requiredCount: 1, optional: false },
+            { id: "collect_shards", description: "Collect 3 Moonstone Shards", localizationKey: "quest.relic_hunt.obj.shards", requiredCount: 3, optional: false },
+            { id: "bribe_guard", description: "Optional: Secure a harbor pass", localizationKey: "quest.relic_hunt.obj.pass", requiredCount: 1, optional: true }
+          ]
+        }
+      ],
+      nodes: [
+        {
+          id: "n_intro", type: "Dialogue", speakerId: "mara", speakerName: "Mara the Barkeep", portraitId: "portrait_mara_warm",
+          text: "Easy there, {player_name}. You look like someone with {gold} gold burning a hole in their pouch and a taste for trouble.",
+          localizationKey: "dlg.tavern.intro", nextNodeId: "n_check_quest", condition: "", trueNodeId: "", falseNodeId: "", eventName: "", eventPayload: "",
+          choices: [], effects: [{ type: "SetFlag", key: "met_barkeep", stringValue: "", numberValue: 0, boolValue: true, objectiveId: "", amount: 1 }],
+          tags: [], editorX: 40, editorY: 140
+        },
+        {
+          id: "n_check_quest", type: "Condition", speakerId: "", speakerName: "", portraitId: "", text: "", localizationKey: "", nextNodeId: "",
+          condition: 'quest_active("relic_hunt")', trueNodeId: "n_return_check", falseNodeId: "n_offer_choice", eventName: "", eventPayload: "",
+          choices: [], effects: [], tags: [], editorX: 310, editorY: 140
+        },
+        {
+          id: "n_offer_choice", type: "Choice", speakerId: "mara", speakerName: "Mara the Barkeep", portraitId: "portrait_mara_serious",
+          text: "A relic hums beneath the Sunken Cellar. Interested, or just drinking?",
+          localizationKey: "dlg.tavern.offer", nextNodeId: "", condition: "", trueNodeId: "", falseNodeId: "", eventName: "", eventPayload: "",
+          choices: [
+            { id: "c_accept", text: "I'll find the relic. Tell me the route.", localizationKey: "dlg.tavern.c_accept", nextNodeId: "n_start_quest", condition: "", hideWhenLocked: false, lockedReason: "", lockedReasonLocalizationKey: "", effects: [{ type: "AddNumber", key: "reputation", stringValue: "", numberValue: 1, boolValue: true, objectiveId: "", amount: 1 }] },
+            { id: "c_bribe", text: "[50 Gold] Buy the harbor pass & cellar map.", localizationKey: "dlg.tavern.c_bribe", nextNodeId: "n_bribe_route", condition: "gold >= 50", hideWhenLocked: false, lockedReason: "Requires 50 Gold", lockedReasonLocalizationKey: "dlg.tavern.lock_gold", effects: [{ type: "AddNumber", key: "gold", stringValue: "", numberValue: -50, boolValue: true, objectiveId: "", amount: 1 }, { type: "SetFlag", key: "has_harbor_pass", stringValue: "", numberValue: 0, boolValue: true, objectiveId: "", amount: 1 }] },
+            { id: "c_lockpick", text: "[Lockpick] I can slip through the grate myself.", localizationKey: "dlg.tavern.c_lockpick", nextNodeId: "n_start_quest", condition: "has_lockpick && reputation >= 2", hideWhenLocked: true, lockedReason: "", lockedReasonLocalizationKey: "", effects: [] },
+            { id: "c_decline", text: "Not tonight. Just pour an ale.", localizationKey: "dlg.tavern.c_decline", nextNodeId: "n_decline_end", condition: "", hideWhenLocked: false, lockedReason: "", lockedReasonLocalizationKey: "", effects: [] }
+          ],
+          effects: [], tags: [], editorX: 590, editorY: 40
+        },
+        {
+          id: "n_bribe_route", type: "QuestAction", speakerId: "", speakerName: "", portraitId: "", text: "", localizationKey: "", nextNodeId: "n_bribe_event",
+          condition: "", trueNodeId: "", falseNodeId: "", eventName: "", eventPayload: "", choices: [],
+          effects: [
+            { type: "StartQuest", key: "relic_hunt", stringValue: "", numberValue: 0, boolValue: true, objectiveId: "", amount: 1 },
+            { type: "AdvanceQuest", key: "relic_hunt", stringValue: "", numberValue: 0, boolValue: true, objectiveId: "speak_barkeep", amount: 1 },
+            { type: "AdvanceQuest", key: "relic_hunt", stringValue: "", numberValue: 0, boolValue: true, objectiveId: "bribe_guard", amount: 1 }
+          ],
+          tags: [], editorX: 880, editorY: 20
+        },
+        {
+          id: "n_bribe_event", type: "Event", speakerId: "", speakerName: "", portraitId: "", text: "", localizationKey: "", nextNodeId: "n_quest_started_line",
+          condition: "", trueNodeId: "", falseNodeId: "", eventName: "GRANT_ITEM", eventPayload: "harbor_pass", choices: [], effects: [], tags: [], editorX: 1150, editorY: 20
+        },
+        {
+          id: "n_start_quest", type: "QuestAction", speakerId: "", speakerName: "", portraitId: "", text: "", localizationKey: "", nextNodeId: "n_quest_started_line",
+          condition: "", trueNodeId: "", falseNodeId: "", eventName: "", eventPayload: "", choices: [],
+          effects: [
+            { type: "StartQuest", key: "relic_hunt", stringValue: "", numberValue: 0, boolValue: true, objectiveId: "", amount: 1 },
+            { type: "AdvanceQuest", key: "relic_hunt", stringValue: "", numberValue: 0, boolValue: true, objectiveId: "speak_barkeep", amount: 1 }
+          ],
+          tags: [], editorX: 880, editorY: 165
+        },
+        {
+          id: "n_quest_started_line", type: "Dialogue", speakerId: "mara", speakerName: "Mara the Barkeep", portraitId: "portrait_mara_warm",
+          text: "Bring back three Moonstone Shards and the lantern is yours. Watch the tide, {player_name}.",
+          localizationKey: "dlg.tavern.started", nextNodeId: "n_end_active", condition: "", trueNodeId: "", falseNodeId: "", eventName: "", eventPayload: "",
+          choices: [], effects: [], tags: [], editorX: 1150, editorY: 165
+        },
+        {
+          id: "n_return_check", type: "Condition", speakerId: "", speakerName: "", portraitId: "", text: "", localizationKey: "", nextNodeId: "",
+          condition: 'objective_count("relic_hunt", "collect_shards") >= 3', trueNodeId: "n_complete_quest", falseNodeId: "n_still_hunting",
+          eventName: "", eventPayload: "", choices: [], effects: [], tags: [], editorX: 590, editorY: 290
+        },
+        {
+          id: "n_complete_quest", type: "QuestAction", speakerId: "", speakerName: "", portraitId: "", text: "", localizationKey: "", nextNodeId: "n_reward_line",
+          condition: "", trueNodeId: "", falseNodeId: "", eventName: "", eventPayload: "", choices: [],
+          effects: [
+            { type: "CompleteQuest", key: "relic_hunt", stringValue: "", numberValue: 0, boolValue: true, objectiveId: "", amount: 1 },
+            { type: "AddNumber", key: "gold", stringValue: "", numberValue: 150, boolValue: true, objectiveId: "", amount: 1 }
+          ],
+          tags: [], editorX: 880, editorY: 290
+        },
+        {
+          id: "n_reward_line", type: "Dialogue", speakerId: "mara", speakerName: "Mara the Barkeep", portraitId: "portrait_mara_warm",
+          text: "All three shards! Here is 150 gold as promised. You now hold {gold} gold, {player_name}.",
+          localizationKey: "dlg.tavern.reward", nextNodeId: "n_end_active", condition: "", trueNodeId: "", falseNodeId: "", eventName: "", eventPayload: "",
+          choices: [], effects: [], tags: [], editorX: 1150, editorY: 290
+        },
+        {
+          id: "n_still_hunting", type: "Dialogue", speakerId: "mara", speakerName: "Mara the Barkeep", portraitId: "portrait_mara_serious",
+          text: "Still missing shards? Check the floodgate arches at low tide.",
+          localizationKey: "dlg.tavern.hint", nextNodeId: "n_end_active", condition: "", trueNodeId: "", falseNodeId: "", eventName: "", eventPayload: "",
+          choices: [], effects: [], tags: [], editorX: 880, editorY: 430
+        },
+        {
+          id: "n_decline_end", type: "Dialogue", speakerId: "mara", speakerName: "Mara the Barkeep", portraitId: "portrait_mara_warm",
+          text: "Fair enough. The offer stands if you change your mind.",
+          localizationKey: "dlg.tavern.decline", nextNodeId: "n_end_active", condition: "", trueNodeId: "", falseNodeId: "", eventName: "", eventPayload: "",
+          choices: [], effects: [], tags: [], editorX: 590, editorY: 430
+        },
+        {
+          id: "n_end_active", type: "End", speakerId: "", speakerName: "", portraitId: "", text: "", localizationKey: "", nextNodeId: "",
+          condition: "", trueNodeId: "", falseNodeId: "", eventName: "", eventPayload: "", choices: [], effects: [], tags: [], editorX: 1430, editorY: 215
+        }
+      ]
+    };
+  }
+
+  // --- Recursive-Descent Condition Evaluator (matches C# ConditionEvaluator) ---
+  function tokenize(expr) {
+    const tokens = [];
+    let i = 0;
+    while (i < expr.length) {
+      const c = expr[i];
+      if (/\s/.test(c)) { i++; continue; }
+      const start = i;
+      if (c === "(") { tokens.push({ k: "LP", t: "(", p: start }); i++; continue; }
+      if (c === ")") { tokens.push({ k: "RP", t: ")", p: start }); i++; continue; }
+      if (c === ",") { tokens.push({ k: "COMMA", t: ",", p: start }); i++; continue; }
+      if (c === "&" && expr[i+1] === "&") { tokens.push({ k: "AND", t: "&&", p: start }); i += 2; continue; }
+      if (c === "|" && expr[i+1] === "|") { tokens.push({ k: "OR", t: "||", p: start }); i += 2; continue; }
+      if (c === "=" && expr[i+1] === "=") { tokens.push({ k: "EQ", t: "==", p: start }); i += 2; continue; }
+      if (c === "!" && expr[i+1] === "=") { tokens.push({ k: "NEQ", t: "!=", p: start }); i += 2; continue; }
+      if (c === "!") { tokens.push({ k: "NOT", t: "!", p: start }); i++; continue; }
+      if (c === "+") { tokens.push({ k: "PLUS", t: "+", p: start }); i++; continue; }
+      if (c === "*") { tokens.push({ k: "STAR", t: "*", p: start }); i++; continue; }
+      if (c === "/") { tokens.push({ k: "SLASH", t: "/", p: start }); i++; continue; }
+      if (c === "-") {
+        // '-' followed by a digit is a negative literal only where a value may start; after a value it is subtraction.
+        const prev = tokens.length ? tokens[tokens.length - 1].k : null;
+        const valueBefore = prev === "NUM" || prev === "ID" || prev === "STR" || prev === "RP";
+        if (!(!valueBefore && /[0-9]/.test(expr[i+1] || ""))) { tokens.push({ k: "MINUS", t: "-", p: start }); i++; continue; }
+      }
+      if (c === ">") { if (expr[i+1] === "=") { tokens.push({ k: "GTE", t: ">=", p: start }); i += 2; } else { tokens.push({ k: "GT", t: ">", p: start }); i++; } continue; }
+      if (c === "<") { if (expr[i+1] === "=") { tokens.push({ k: "LTE", t: "<=", p: start }); i += 2; } else { tokens.push({ k: "LT", t: "<", p: start }); i++; } continue; }
+      if (c === '"' || c === "'") {
+        const q = c; i++; let out = ""; let closed = false;
+        while (i < expr.length) {
+          const sc = expr[i++];
+          if (sc === "\\" && i < expr.length) out += expr[i++];
+          else if (sc === q) { closed = true; break; }
+          else out += sc;
+        }
+        if (!closed) throw new Error("Unterminated string at " + start);
+        tokens.push({ k: "STR", t: out, p: start }); continue;
+      }
+      if (/[0-9]/.test(c) || (c === "-" && /[0-9]/.test(expr[i+1] || ""))) {
+        i++; let dot = false;
+        while (i < expr.length && (/[0-9]/.test(expr[i]) || (!dot && expr[i] === "."))) { if (expr[i] === ".") dot = true; i++; }
+        tokens.push({ k: "NUM", t: expr.slice(start, i), p: start }); continue;
+      }
+      if (/[a-zA-Z_]/.test(c)) {
+        i++;
+        while (i < expr.length && /[a-zA-Z0-9_.]/.test(expr[i])) i++;
+        tokens.push({ k: "ID", t: expr.slice(start, i), p: start }); continue;
+      }
+      throw new Error("Unexpected char '" + c + "' at " + start);
+    }
+    tokens.push({ k: "END", t: "", p: expr.length });
+    return tokens;
+  }
+
+  function evalCondition(expr, state, dryRun) {
+    if (!expr || !expr.trim()) return true;
+    const tokens = tokenize(expr);
+    let idx = 0;
+    const cur = () => tokens[idx];
+    const eat = () => tokens[idx++];
+    const asBool = v => typeof v === "boolean" ? v : typeof v === "number" ? Math.abs(v) > 1e-12 : !!v;
+    const asNum = v => typeof v === "number" ? v : typeof v === "boolean" ? (v ? 1 : 0) : (parseFloat(v) || 0);
+
+    function parseOr() {
+      let l = parseAnd();
+      while (cur().k === "OR") { eat(); const r = parseAnd(); l = asBool(l) || asBool(r); }
+      return l;
+    }
+    function parseAnd() {
+      let l = parseEq();
+      while (cur().k === "AND") { eat(); const r = parseEq(); l = asBool(l) && asBool(r); }
+      return l;
+    }
+    function parseEq() {
+      let l = parseCmp();
+      while (cur().k === "EQ" || cur().k === "NEQ") {
+        const op = eat().k; const r = parseCmp();
+        const eq = (typeof l === "number" && typeof r === "number") ? Math.abs(l - r) < 1e-9 : String(l) === String(r);
+        l = op === "EQ" ? eq : !eq;
+      }
+      return l;
+    }
+    function parseCmp() {
+      let l = parseAdd();
+      while (["GT","GTE","LT","LTE"].includes(cur().k)) {
+        const op = eat().k; const r = parseAdd();
+        const a = asNum(l), b = asNum(r);
+        l = op === "GT" ? a > b : op === "GTE" ? a >= b : op === "LT" ? a < b : a <= b;
+      }
+      return l;
+    }
+    function parseAdd() {
+      let l = parseMul();
+      while (cur().k === "PLUS" || cur().k === "MINUS") {
+        const op = eat().k; const r = parseMul();
+        l = op === "PLUS" ? asNum(l) + asNum(r) : asNum(l) - asNum(r);
+      }
+      return l;
+    }
+    function parseMul() {
+      let l = parseUnary();
+      while (cur().k === "STAR" || cur().k === "SLASH") {
+        const op = eat().k; const r = parseUnary();
+        if (op === "STAR") { l = asNum(l) * asNum(r); }
+        else { const d = asNum(r); l = Math.abs(d) < 1e-12 ? 0 : asNum(l) / d; }
+      }
+      return l;
+    }
+    function parseUnary() {
+      if (cur().k === "MINUS") { eat(); return -asNum(parseUnary()); }
+      if (cur().k === "PLUS") { eat(); return asNum(parseUnary()); }
+      if (cur().k === "NOT") { eat(); return !asBool(parseUnary()); }
+      return parsePrimary();
+    }
+    function parsePrimary() {
+      const t = cur();
+      if (t.k === "LP") {
+        eat(); const v = parseOr();
+        if (cur().k !== "RP") throw new Error("Expected ')' at " + cur().p);
+        eat(); return v;
+      }
+      if (t.k === "NUM") { eat(); return parseFloat(t.t); }
+      if (t.k === "STR") { eat(); return t.t; }
+      if (t.k === "ID") {
+        eat();
+        if (t.t.toLowerCase() === "true") return true;
+        if (t.t.toLowerCase() === "false") return false;
+        if (cur().k === "LP") {
+          eat(); const args = [];
+          if (cur().k !== "RP") {
+            while (true) { args.push(parseOr()); if (cur().k === "COMMA") { eat(); continue; } break; }
+          }
+          if (cur().k !== "RP") throw new Error("Expected ')' after " + t.t);
+          eat();
+          const fn = t.t.toLowerCase();
+          const expectedArgs = fn === "objective_count" ? 2 : 1;
+          if (!["has_flag","quest_active","quest_completed","quest_failed","quest_inactive","quest_state","objective_count"].includes(fn)) {
+            throw new Error("Unknown function '" + t.t + "'");
+          }
+          if (args.length !== expectedArgs) throw new Error("Function '" + fn + "' expects " + expectedArgs + " arg(s)");
+          if (dryRun || !state) return fn === "objective_count" ? 0 : (fn === "quest_state" ? "Inactive" : false);
+          const qStatus = id => (state.quests[id] ? state.quests[id].status : "Inactive");
+          if (fn === "has_flag") return !!state.flags[String(args[0])];
+          if (fn === "quest_active") return qStatus(String(args[0])) === "Active";
+          if (fn === "quest_completed") return qStatus(String(args[0])) === "Completed";
+          if (fn === "quest_failed") return qStatus(String(args[0])) === "Failed";
+          if (fn === "quest_inactive") return qStatus(String(args[0])) === "Inactive";
+          if (fn === "quest_state") return qStatus(String(args[0]));
+          if (fn === "objective_count") {
+            const q = state.quests[String(args[0])];
+            return q && q.objectiveCounts ? (q.objectiveCounts[String(args[1])] || 0) : 0;
+          }
+        }
+        if (dryRun || !state) return false;
+        if (Object.prototype.hasOwnProperty.call(state.numbers, t.t)) return state.numbers[t.t];
+        if (Object.prototype.hasOwnProperty.call(state.flags, t.t)) return state.flags[t.t];
+        if (Object.prototype.hasOwnProperty.call(state.strings, t.t)) return state.strings[t.t];
+        return false;
+      }
+      throw new Error("Expected value at " + t.p);
+    }
+
+    const res = parseOr();
+    if (cur().k !== "END") throw new Error("Unexpected token '" + cur().t + "' at " + cur().p);
+    return asBool(res);
+  }
+
+  // --- App State ---
+  let graph = createTavernSample();
+  let selectedNodeId = graph.entryNodeId;
+  let pan = { x: 20, y: 20 };
+  let playState = null;
+  let currentPlayNodeId = null;
+  let playLog = [];
+
+  const findNode = id => graph.nodes.find(n => n.id === id) || null;
+  const findQuest = id => graph.quests.find(q => q.id === id) || null;
+
+  function interpolate(text, st) {
+    if (!text) return "";
+    return text.replace(/\{([^}]+)\}/g, (m, rawKey) => {
+      const k = rawKey.trim();
+      if (Object.prototype.hasOwnProperty.call(st.strings, k)) return String(st.strings[k]);
+      if (Object.prototype.hasOwnProperty.call(st.numbers, k)) return String(st.numbers[k]);
+      if (Object.prototype.hasOwnProperty.call(st.flags, k)) return String(st.flags[k]);
+      return m;
+    });
+  }
+
+  function resetPlayState() {
+    playState = {
+      flags: Object.assign({}, graph.initialFlags || {}),
+      numbers: Object.assign({}, graph.initialNumbers || {}),
+      strings: Object.assign({}, graph.initialStrings || {}),
+      quests: {}
+    };
+    (graph.quests || []).forEach(q => {
+      playState.quests[q.id] = { status: "Inactive", objectiveCounts: {} };
+    });
+    playLog = [];
+    startPlaySession();
+  }
+
+  function applyEffects(effects) {
+    if (!effects) return;
+    effects.forEach(e => {
+      if (!e) return;
+      if (e.type === "SetFlag") playState.flags[e.key] = !!e.boolValue;
+      else if (e.type === "ClearFlag") playState.flags[e.key] = false;
+      else if (e.type === "SetNumber") playState.numbers[e.key] = Number(e.numberValue) || 0;
+      else if (e.type === "AddNumber") playState.numbers[e.key] = (Number(playState.numbers[e.key]) || 0) + (Number(e.numberValue) || 0);
+      else if (e.type === "SetString") playState.strings[e.key] = String(e.stringValue || "");
+      else if (e.type === "StartQuest") {
+        if (!playState.quests[e.key]) playState.quests[e.key] = { status: "Inactive", objectiveCounts: {} };
+        playState.quests[e.key].status = "Active";
+        playLog.push("[Quest] Started " + e.key);
+      } else if (e.type === "AdvanceQuest") {
+        advanceQuestObj(e.key, e.objectiveId, e.amount || 1);
+      } else if (e.type === "CompleteQuest") {
+        if (!playState.quests[e.key]) playState.quests[e.key] = { status: "Inactive", objectiveCounts: {} };
+        playState.quests[e.key].status = "Completed";
+        playLog.push("[Quest] Completed " + e.key);
+      } else if (e.type === "FailQuest") {
+        if (!playState.quests[e.key]) playState.quests[e.key] = { status: "Inactive", objectiveCounts: {} };
+        playState.quests[e.key].status = "Failed";
+        playLog.push("[Quest] Failed " + e.key);
+      } else if (e.type === "EmitEvent") {
+        playLog.push("[Event] " + e.key + "(" + interpolate(e.stringValue, playState) + ")");
+      }
+    });
+  }
+
+  function advanceQuestObj(qId, objId, amt) {
+    if (!playState.quests[qId]) playState.quests[qId] = { status: "Active", objectiveCounts: {} };
+    if (playState.quests[qId].status === "Inactive") playState.quests[qId].status = "Active";
+    const cur = playState.quests[qId].objectiveCounts[objId] || 0;
+    let next = Math.max(0, cur + amt);
+    const def = findQuest(qId);
+    if (def && def.objectives) {
+      const o = def.objectives.find(x => x.id === objId);
+      if (o && o.requiredCount > 0 && next > o.requiredCount) next = o.requiredCount;
+    }
+    playState.quests[qId].objectiveCounts[objId] = next;
+    playLog.push("[Objective] " + qId + "." + objId + " = " + next);
+  }
+
+  function enterPlayNode(nodeId) {
+    let node = findNode(nodeId);
+    let steps = 0;
+    while (node) {
+      if (++steps > 64) {
+        playLog.push("[Guard] MaxAutoSteps exceeded at " + node.id);
+        currentPlayNodeId = null;
+        return;
+      }
+      currentPlayNodeId = node.id;
+      if (node.type === "Dialogue" || node.type === "Choice") {
+        applyEffects(node.effects);
+        return;
+      }
+      if (node.type === "Condition") {
+        let passed = false;
+        try { passed = evalCondition(node.condition, playState, false); } catch (err) { playLog.push("[CondErr] " + err.message); }
+        playLog.push("[Cond] " + node.id + " => " + passed);
+        node = findNode(passed ? node.trueNodeId : node.falseNodeId);
+        continue;
+      }
+      if (node.type === "QuestAction") {
+        applyEffects(node.effects);
+        node = findNode(node.nextNodeId);
+        continue;
+      }
+      if (node.type === "Event") {
+        playLog.push("[Event] " + node.eventName + "(" + interpolate(node.eventPayload, playState) + ")");
+        applyEffects(node.effects);
+        node = findNode(node.nextNodeId);
+        continue;
+      }
+      if (node.type === "End") {
+        applyEffects(node.effects);
+        currentPlayNodeId = null;
+        playLog.push("[End] Conversation finished.");
+        return;
+      }
+      currentPlayNodeId = null;
+      return;
+    }
+    currentPlayNodeId = null;
+  }
+
+  function startPlaySession() {
+    if (!playState) { resetPlayState(); return; }
+    enterPlayNode(graph.entryNodeId);
+    renderAll();
+  }
+
+  // --- Validator ---
+  function validateGraph() {
+    const issues = [];
+    const nodeMap = new Map();
+    graph.nodes.forEach(n => {
+      if (!n.id || !n.id.trim()) issues.push({ sev: "Error", code: "QG002", id: "(empty)", msg: "Node has empty ID." });
+      else if (nodeMap.has(n.id)) issues.push({ sev: "Error", code: "QG003", id: n.id, msg: "Duplicate node ID." });
+      else nodeMap.set(n.id, n);
+    });
+    const questMap = new Map();
+    (graph.quests || []).forEach(q => {
+      if (!q.id) issues.push({ sev: "Error", code: "QG004", id: "(quest)", msg: "Quest has empty ID." });
+      else if (questMap.has(q.id)) issues.push({ sev: "Error", code: "QG005", id: q.id, msg: "Duplicate quest ID." });
+      else questMap.set(q.id, q);
+    });
+    if (!nodeMap.has(graph.entryNodeId)) {
+      issues.push({ sev: "Error", code: "QG006", id: graph.entryNodeId || "entry", msg: "Entry node does not exist." });
+    }
+    const checkLink = (nid, field, target) => {
+      if (!target) issues.push({ sev: "Warning", code: "QG015", id: nid, msg: field + " is empty (implicit end)." });
+      else if (!nodeMap.has(target)) issues.push({ sev: "Error", code: "QG016", id: nid, msg: field + " references missing node '" + target + "'." });
+    };
+    const checkEffects = (nid, effects) => {
+      (effects || []).forEach(e => {
+        if (["StartQuest","AdvanceQuest","CompleteQuest","FailQuest"].includes(e.type)) {
+          const q = questMap.get(e.key);
+          if (!q) issues.push({ sev: "Error", code: "QG040", id: nid, msg: e.type + " references unknown quest '" + e.key + "'." });
+          else if (e.type === "AdvanceQuest" && !(q.objectives || []).some(o => o.id === e.objectiveId)) {
+            issues.push({ sev: "Error", code: "QG041", id: nid, msg: "AdvanceQuest references unknown objective '" + e.objectiveId + "'." });
+          }
+        }
+      });
+    };
+
+    nodeMap.forEach(n => {
+      if (n.condition) {
+        try { evalCondition(n.condition, null, true); }
+        catch (err) { issues.push({ sev: "Error", code: "QG010", id: n.id, msg: "Invalid condition: " + err.message }); }
+      }
+      checkEffects(n.id, n.effects);
+      if (n.type === "Dialogue" || n.type === "QuestAction" || n.type === "Event") checkLink(n.id, "nextNodeId", n.nextNodeId);
+      else if (n.type === "Condition") { checkLink(n.id, "trueNodeId", n.trueNodeId); checkLink(n.id, "falseNodeId", n.falseNodeId); }
+      else if (n.type === "Choice") {
+        if (!n.choices || !n.choices.length) issues.push({ sev: "Error", code: "QG021", id: n.id, msg: "Choice node has zero choices." });
+        else n.choices.forEach((c, idx) => {
+          if (c.condition) {
+            try { evalCondition(c.condition, null, true); }
+            catch (err) { issues.push({ sev: "Error", code: "QG011", id: n.id, msg: "Choice '" + c.id + "' invalid condition: " + err.message }); }
+          }
+          checkLink(n.id, "choice[" + idx + "].nextNodeId", c.nextNodeId);
+          checkEffects(n.id, c.effects);
+        });
+      }
+    });
+
+    if (nodeMap.has(graph.entryNodeId)) {
+      const seen = new Set([graph.entryNodeId]);
+      const q = [graph.entryNodeId];
+      while (q.length) {
+        const cur = nodeMap.get(q.shift());
+        const outs = cur.type === "Condition" ? [cur.trueNodeId, cur.falseNodeId]
+          : cur.type === "Choice" ? (cur.choices || []).map(c => c.nextNodeId)
+          : cur.type === "End" ? [] : [cur.nextNodeId];
+        outs.forEach(t => { if (t && nodeMap.has(t) && !seen.has(t)) { seen.add(t); q.push(t); } });
+      }
+      nodeMap.forEach((_, id) => {
+        if (!seen.has(id)) issues.push({ sev: "Warning", code: "QG030", id: id, msg: "Node '" + id + "' is unreachable from entry." });
+      });
+    }
+    return issues;
+  }
+
+  // --- CSV Exporter ---
+  function exportCsv() {
+    const esc = v => {
+      const s = v == null ? "" : String(v);
+      return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const rows = ["Key,NodeOrQuestId,Field,Speaker,DefaultText,LocalizedText"];
+    graph.nodes.forEach(n => {
+      if (n.text) rows.push([n.localizationKey || ("node." + n.id + ".text"), n.id, "text", n.speakerName || "", n.text, ""].map(esc).join(","));
+      (n.choices || []).forEach(c => {
+        if (c.text) rows.push([c.localizationKey || ("node." + n.id + ".choice." + c.id), n.id, "choice:" + c.id, "Player", c.text, ""].map(esc).join(","));
+        if (c.lockedReason) rows.push([c.lockedReasonLocalizationKey || ("node." + n.id + ".choice." + c.id + ".locked"), n.id, "choice:" + c.id + ":locked", "UI", c.lockedReason, ""].map(esc).join(","));
+      });
+    });
+    (graph.quests || []).forEach(q => {
+      if (q.title) rows.push([q.titleLocalizationKey || ("quest." + q.id + ".title"), q.id, "quest.title", "Quest", q.title, ""].map(esc).join(","));
+      if (q.description) rows.push([q.descriptionLocalizationKey || ("quest." + q.id + ".description"), q.id, "quest.description", "Quest", q.description, ""].map(esc).join(","));
+      (q.objectives || []).forEach(o => {
+        if (o.description) rows.push([o.localizationKey || ("quest." + q.id + ".obj." + o.id), q.id, "objective:" + o.id, "Quest", o.description, ""].map(esc).join(","));
+      });
+    });
+    return rows.join("\n");
+  }
+
+  // --- Renderers ---
+  function renderCanvas() {
+    const stage = document.getElementById("graph-stage");
+    stage.style.transform = "translate(" + pan.x + "px, " + pan.y + "px)";
+
+    const nodesLayer = document.getElementById("nodes-layer");
+    nodesLayer.innerHTML = "";
+
+    graph.nodes.forEach(n => {
+      const card = document.createElement("div");
+      card.className = "node-card type-" + n.type +
+        (n.id === selectedNodeId ? " selected" : "") +
+        (n.id === currentPlayNodeId ? " active-play" : "");
+      card.style.left = n.editorX + "px";
+      card.style.top = n.editorY + "px";
+      card.dataset.nodeId = n.id;
+
+      const badge = n.id === graph.entryNodeId ? "ENTRY · " + n.type : n.type;
+      let summary = n.text || "";
+      if (n.type === "Condition") summary = n.condition || "(empty condition)";
+      else if (n.type === "Event") summary = (n.eventName || "EVENT") + "(" + (n.eventPayload || "") + ")";
+      else if (n.type === "QuestAction") summary = (n.effects || []).map(e => e.type + ": " + e.key).join(", ");
+      else if (n.type === "End") summary = "Ends conversation cleanly.";
+      if (summary.length > 76) summary = summary.slice(0, 73) + "...";
+
+      card.innerHTML =
+        '<div class="node-hdr"><span>' + escapeHtml(badge) + '</span><span>' + escapeHtml(n.id) + '</span></div>' +
+        '<div class="node-body">' +
+        (n.speakerName ? '<div class="node-speaker">' + escapeHtml(n.speakerName) + '</div>' : '') +
+        '<div>' + escapeHtml(summary) + '</div>' +
+        '<div class="node-meta"><span>' + (n.type === "Choice" ? ((n.choices || []).length + " choices") : ((n.effects || []).length ? n.effects.length + " effect(s)" : "")) + '</span></div>' +
+        '</div>';
+
+      card.addEventListener("mousedown", e => {
+        e.stopPropagation();
+        selectedNodeId = n.id;
+        renderInspector();
+        document.querySelectorAll(".node-card").forEach(el => el.classList.toggle("selected", el.dataset.nodeId === selectedNodeId));
+        const startX = e.clientX, startY = e.clientY;
+        const origX = n.editorX, origY = n.editorY;
+        function onMove(mv) {
+          n.editorX = Math.round(origX + (mv.clientX - startX));
+          n.editorY = Math.round(origY + (mv.clientY - startY));
+          card.style.left = n.editorX + "px";
+          card.style.top = n.editorY + "px";
+          renderEdges();
+        }
+        function onUp() {
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+          renderExport();
+        }
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+      nodesLayer.appendChild(card);
+    });
+
+    renderEdges();
+  }
+
+  function renderEdges() {
+    const svg = document.getElementById("edges-svg");
+    let paths = "";
+    const drawCurve = (from, toId, color, yOff) => {
+      const target = findNode(toId);
+      if (!target) return;
+      const x1 = from.editorX + 224;
+      const y1 = from.editorY + 46 + (yOff || 0);
+      const x2 = target.editorX;
+      const y2 = target.editorY + 46;
+      const dx = Math.max(45, Math.abs(x2 - x1) * 0.45);
+      paths += '<path d="M ' + x1 + ' ' + y1 + ' C ' + (x1 + dx) + ' ' + y1 + ', ' + (x2 - dx) + ' ' + y2 + ', ' + x2 + ' ' + y2 + '" fill="none" stroke="' + color + '" stroke-width="2.2" opacity="0.85" />';
+    };
+    graph.nodes.forEach(n => {
+      if (n.type === "Condition") {
+        drawCurve(n, n.trueNodeId, "#34d399", -8);
+        drawCurve(n, n.falseNodeId, "#f87171", 10);
+      } else if (n.type === "Choice") {
+        (n.choices || []).forEach((c, idx) => drawCurve(n, c.nextNodeId, "#38bdf8", (idx - 1.5) * 8));
+      } else if (n.type !== "End") {
+        drawCurve(n, n.nextNodeId, "#94a3b8", 0);
+      }
+    });
+    svg.innerHTML = paths;
+  }
+
+  function renderPlaytest() {
+    const box = document.getElementById("play-box");
+    const node = currentPlayNodeId ? findNode(currentPlayNodeId) : null;
+    if (!node) {
+      box.innerHTML = '<div style="color:var(--muted);font-size:13px;">Conversation ended. Click <b>Talk Again</b> to test returning with updated quest state, or <b>Restart</b> to reset all variables.</div>';
+    } else {
+      let html = '<div class="play-speaker">' + escapeHtml(node.speakerName || "Narrator") + '</div>' +
+                 '<div class="play-text">' + escapeHtml(interpolate(node.text, playState)) + '</div>';
+      if (node.type === "Choice") {
+        (node.choices || []).forEach((c, idx) => {
+          let unlocked = true;
+          try { unlocked = evalCondition(c.condition, playState, false); } catch (_) { unlocked = false; }
+          if (!unlocked && c.hideWhenLocked) return;
+          const lockHtml = unlocked ? "" : '<span class="choice-lock">' + escapeHtml(c.lockedReason || "Locked") + '</span>';
+          html += '<button class="choice-btn" data-choice-idx="' + idx + '" ' + (unlocked ? "" : "disabled") + '><span>' + escapeHtml(interpolate(c.text, playState)) + '</span>' + lockHtml + '</button>';
+        });
+      } else {
+        html += '<button id="btn-play-continue" class="primary" style="width:100%;justify-content:center;">Continue &rarr;</button>';
+      }
+      box.innerHTML = html;
+
+      const cont = document.getElementById("btn-play-continue");
+      if (cont) cont.addEventListener("click", () => {
+        enterPlayNode(node.nextNodeId);
+        renderAll();
+      });
+      box.querySelectorAll("[data-choice-idx]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const c = node.choices[Number(btn.dataset.choiceIdx)];
+          playLog.push("> Chose: " + c.text);
+          applyEffects(c.effects);
+          enterPlayNode(c.nextNodeId);
+          renderAll();
+        });
+      });
+    }
+
+    // Quest tracker
+    const qBox = document.getElementById("quest-box");
+    qBox.innerHTML = (graph.quests || []).map(q => {
+      const st = playState.quests[q.id] || { status: "Inactive", objectiveCounts: {} };
+      const objs = (q.objectives || []).map(o => {
+        const cnt = st.objectiveCounts[o.id] || 0;
+        const done = cnt >= o.requiredCount;
+        return '<div style="font-size:12px;margin-top:4px;color:' + (done ? 'var(--green)' : '#cbd5e1') + ';">' +
+          (done ? "&#10003; " : "&#9675; ") + escapeHtml(o.description) + ' (' + cnt + '/' + o.requiredCount + ')' +
+          (o.optional ? ' <span style="color:var(--muted)">(Optional)</span>' : '') + '</div>';
+      }).join("");
+      return '<div style="margin-bottom:6px;"><b>' + escapeHtml(q.title) + '</b> <span class="badge">' + escapeHtml(st.status) + '</span>' + objs + '</div>';
+    }).join("");
+
+    // Vars
+    const vBox = document.getElementById("vars-box");
+    let vHtml = "";
+    Object.keys(playState.numbers).forEach(k => { vHtml += '<div class="kv-k">num.' + escapeHtml(k) + '</div><div class="kv-v">' + playState.numbers[k] + '</div>'; });
+    Object.keys(playState.flags).forEach(k => { vHtml += '<div class="kv-k">flag.' + escapeHtml(k) + '</div><div class="kv-v">' + playState.flags[k] + '</div>'; });
+    Object.keys(playState.strings).forEach(k => { vHtml += '<div class="kv-k">str.' + escapeHtml(k) + '</div><div class="kv-v">"' + escapeHtml(playState.strings[k]) + '"</div>'; });
+    vBox.innerHTML = vHtml;
+
+    const logEl = document.getElementById("play-log");
+    logEl.textContent = playLog.length ? playLog.join("\n") : "Ready. Step through dialogue to inspect live events.";
+  }
+
+  function renderInspector() {
+    const el = document.getElementById("inspector-content");
+    const n = findNode(selectedNodeId);
+    if (!n) { el.innerHTML = '<div style="color:var(--muted);">Select a node on the canvas.</div>'; return; }
+
+    el.innerHTML =
+      '<div class="card"><h3>Node: ' + escapeHtml(n.id) + '</h3>' +
+      '<div class="field"><label>Node Type</label><select id="inp-type">' +
+      ["Dialogue","Choice","Condition","QuestAction","Event","End"].map(t => '<option value="' + t + '"' + (n.type === t ? ' selected' : '') + '>' + t + '</option>').join("") +
+      '</select></div>' +
+      (n.type === "Dialogue" || n.type === "Choice"
+        ? '<div class="field"><label>Speaker Name</label><input id="inp-speaker" value="' + escapeAttr(n.speakerName) + '"/></div>' +
+          '<div class="field"><label>Dialogue Text</label><textarea id="inp-text">' + escapeHtml(n.text) + '</textarea></div>'
+        : '') +
+      (n.type === "Condition"
+        ? '<div class="field"><label>Condition Expression</label><input id="inp-cond" value="' + escapeAttr(n.condition) + '"/></div>' +
+          '<div class="row"><div class="field"><label>True Node</label><input id="inp-true" value="' + escapeAttr(n.trueNodeId) + '"/></div>' +
+          '<div class="field"><label>False Node</label><input id="inp-false" value="' + escapeAttr(n.falseNodeId) + '"/></div></div>'
+        : '') +
+      (n.type === "Event"
+        ? '<div class="row"><div class="field"><label>Event Name</label><input id="inp-ename" value="' + escapeAttr(n.eventName) + '"/></div>' +
+          '<div class="field"><label>Payload</label><input id="inp-epayload" value="' + escapeAttr(n.eventPayload) + '"/></div></div>'
+        : '') +
+      (n.type !== "Condition" && n.type !== "Choice" && n.type !== "End"
+        ? '<div class="field"><label>Next Node ID</label><input id="inp-next" value="' + escapeAttr(n.nextNodeId) + '"/></div>'
+        : '') +
+      '<button id="btn-del-node" style="width:100%;margin-top:6px;border-color:rgba(248,113,113,0.4);color:var(--red);">Delete Node</button>' +
+      '</div>';
+
+    const bind = (id, fn) => { const x = document.getElementById(id); if (x) x.addEventListener("input", () => { fn(x.value); renderCanvas(); renderValidator(); renderExport(); renderPlaytest(); }); };
+    const typeEl = document.getElementById("inp-type");
+    if (typeEl) typeEl.addEventListener("change", () => { n.type = typeEl.value; renderAll(); });
+    bind("inp-speaker", v => n.speakerName = v);
+    bind("inp-text", v => n.text = v);
+    bind("inp-cond", v => n.condition = v);
+    bind("inp-true", v => n.trueNodeId = v);
+    bind("inp-false", v => n.falseNodeId = v);
+    bind("inp-ename", v => n.eventName = v);
+    bind("inp-epayload", v => n.eventPayload = v);
+    bind("inp-next", v => n.nextNodeId = v);
+
+    const del = document.getElementById("btn-del-node");
+    if (del) del.addEventListener("click", () => {
+      graph.nodes = graph.nodes.filter(x => x.id !== n.id);
+      selectedNodeId = graph.nodes[0] ? graph.nodes[0].id : null;
+      renderAll();
+    });
+  }
+
+  function renderValidator() {
+    const issues = validateGraph();
+    const errs = issues.filter(i => i.sev === "Error").length;
+    const warns = issues.filter(i => i.sev === "Warning").length;
+    const pill = document.getElementById("validation-pill");
+    pill.textContent = errs + " Errors · " + warns + " Warnings";
+    pill.className = "status-pill" + (errs > 0 ? " err" : "");
+
+    const el = document.getElementById("validator-content");
+    if (!issues.length) {
+      el.innerHTML = '<div class="card" style="border-color:rgba(52,211,153,0.4);color:var(--green);"><b>All Checks Passed!</b><div style="font-size:12px;color:var(--muted);margin-top:4px;">0 errors, 0 warnings across ' + graph.nodes.length + ' nodes and ' + graph.quests.length + ' quest(s).</div></div>';
+      return;
+    }
+    el.innerHTML = issues.map(i =>
+      '<div class="issue ' + i.sev + '"><b>[' + i.sev + '] ' + escapeHtml(i.code) + '</b> (' + escapeHtml(i.id) + ')<div>' + escapeHtml(i.msg) + '</div></div>'
+    ).join("");
+  }
+
+  function renderExport() {
+    document.getElementById("json-io").value = JSON.stringify(graph, null, 2);
+    document.getElementById("csv-io").value = exportCsv();
+  }
+
+  function renderAll() {
+    renderCanvas();
+    renderPlaytest();
+    renderInspector();
+    renderValidator();
+    renderExport();
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function escapeAttr(s) {
+    return escapeHtml(s).replace(/"/g, "&quot;");
+  }
+
+  // --- Wire Controls ---
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  document.getElementById("btn-play-restart").addEventListener("click", resetPlayState);
+  document.getElementById("btn-play-talk-again").addEventListener("click", startPlaySession);
+  document.getElementById("btn-add-shard").addEventListener("click", () => {
+    advanceQuestObj("relic_hunt", "collect_shards", 1);
+    renderPlaytest();
+  });
+
+  document.getElementById("btn-add-node").addEventListener("click", () => {
+    let idx = graph.nodes.length + 1;
+    let id = "n_custom_" + idx;
+    while (findNode(id)) id = "n_custom_" + (++idx);
+    graph.nodes.push({
+      id, type: "Dialogue", speakerId: "npc", speakerName: "Traveler", portraitId: "",
+      text: "A fresh branch for {player_name}.", localizationKey: "dlg.custom." + idx,
+      nextNodeId: "n_end_active", condition: "", trueNodeId: "", falseNodeId: "", eventName: "", eventPayload: "",
+      choices: [], effects: [], tags: [], editorX: 160 + (idx % 4) * 50, editorY: 320 + (idx % 3) * 40
+    });
+    selectedNodeId = id;
+    renderAll();
+  });
+
+  document.getElementById("btn-reset-sample").addEventListener("click", () => {
+    graph = createTavernSample();
+    selectedNodeId = graph.entryNodeId;
+    resetPlayState();
+  });
+
+  document.getElementById("btn-fit-view").addEventListener("click", () => {
+    pan = { x: 20, y: 20 };
+    renderCanvas();
+  });
+
+  // Canvas panning
+  const wrap = document.getElementById("canvas-wrap");
+  wrap.addEventListener("mousedown", e => {
+    wrap.classList.add("panning");
+    const sx = e.clientX, sy = e.clientY, ox = pan.x, oy = pan.y;
+    function onMove(mv) {
+      pan.x = ox + (mv.clientX - sx);
+      pan.y = oy + (mv.clientY - sy);
+      document.getElementById("graph-stage").style.transform = "translate(" + pan.x + "px, " + pan.y + "px)";
+    }
+    function onUp() {
+      wrap.classList.remove("panning");
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    }
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  });
+
+  function downloadFile(name, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 500);
+  }
+
+  document.getElementById("btn-copy-json").addEventListener("click", () => {
+    navigator.clipboard && navigator.clipboard.writeText(document.getElementById("json-io").value);
+  });
+  document.getElementById("btn-dl-json").addEventListener("click", () => downloadFile(graph.graphId + ".json", document.getElementById("json-io").value, "application/json"));
+  document.getElementById("btn-import-json").addEventListener("click", () => {
+    try {
+      const parsed = JSON.parse(document.getElementById("json-io").value);
+      if (!parsed || !Array.isArray(parsed.nodes)) throw new Error("Missing nodes array.");
+      graph = parsed;
+      selectedNodeId = graph.entryNodeId || (graph.nodes[0] && graph.nodes[0].id);
+      resetPlayState();
+    } catch (err) {
+      playLog.push("[ImportErr] " + err.message);
+      renderPlaytest();
+    }
+  });
+  document.getElementById("btn-copy-csv").addEventListener("click", () => {
+    navigator.clipboard && navigator.clipboard.writeText(document.getElementById("csv-io").value);
+  });
+  document.getElementById("btn-dl-csv").addEventListener("click", () => downloadFile(graph.graphId + "_loc.csv", document.getElementById("csv-io").value, "text/csv"));
+
+  // Boot
+  resetPlayState();
+})();
+</script>
+</body>
+</html>
